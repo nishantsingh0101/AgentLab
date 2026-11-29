@@ -1,17 +1,21 @@
 // Sets up the experiment on self-hosted Flagsmith through the Admin API, then
 // writes the keys into .env. Safe to run again: it finds what exists first.
 //   node scripts/setup.mjs
-import { FLAG, CONTROL, VARIANT, METRICS, login, api, all, writeEnv } from './lib.mjs'
+import { FLAG, CONTROL, VARIANT, METRICS, ENV, login, api, all, writeEnv } from './lib.mjs'
+
+// Your own organisation and project names, so AgentLab never touches anything else.
+const ORG = process.env.AGENTLAB_ORG || ENV.AGENTLAB_ORG || 'AgentLab'
+const PROJECT = process.env.AGENTLAB_PROJECT || ENV.AGENTLAB_PROJECT || 'AgentLab'
 
 const step = (m) => console.log(`- ${m}`)
 await login()
 step('logged in to self-hosted Flagsmith')
 
 const orgs = await all('/api/v1/organisations/')
-const org = orgs.find((o) => o.name === 'AgentLab') ?? (await api('POST', '/api/v1/organisations/', { name: 'AgentLab' }))
-const project = (await all(`/api/v1/projects/?organisation=${org.id}`)).find((p) => p.name === 'AgentLab') ?? (await api('POST', '/api/v1/projects/', { name: 'AgentLab', organisation: org.id }))
+const org = orgs.find((o) => o.name === ORG) ?? (await api('POST', '/api/v1/organisations/', { name: ORG }))
+const project = (await all(`/api/v1/projects/?organisation=${org.id}`)).find((p) => p.name === PROJECT) ?? (await api('POST', '/api/v1/projects/', { name: PROJECT, organisation: org.id }))
 const env = (await all(`/api/v1/environments/?project=${project.id}`)).find((e) => e.name === 'Production') ?? (await api('POST', '/api/v1/environments/', { name: 'Production', project: project.id }))
-step(`organisation, project and environment "AgentLab / Production"`)
+step(`organisation "${ORG}", project "${PROJECT}", environment "Production"`)
 
 const wh = `/api/v1/environments/${env.api_key}/warehouse-connections/`
 if (!(await all(wh)).some((c) => c.config?.source === 'flagsmith_database')) {

@@ -32,8 +32,9 @@ export const BASE = (process.env.FLAGSMITH_URL || ENV.FLAGSMITH_URL || 'http://1
 let token = ''
 /** Logs in to the self-hosted Flagsmith admin with the instance's admin account. */
 export async function login() {
-  const email = process.env.FLAGSMITH_EMAIL || ENV.FLAGSMITH_EMAIL || 'admin@runway.local'
-  const password = process.env.FLAGSMITH_PASSWORD || ENV.FLAGSMITH_PASSWORD || 'runway-local-pass'
+  const email = process.env.FLAGSMITH_EMAIL || ENV.FLAGSMITH_EMAIL
+  const password = process.env.FLAGSMITH_PASSWORD || ENV.FLAGSMITH_PASSWORD
+  if (!email || !password) throw new Error('Set FLAGSMITH_EMAIL and FLAGSMITH_PASSWORD in .env (your self-hosted Flagsmith admin login).')
   token = (await api('POST', '/api/v1/auth/login/', { email, password })).key
 }
 
