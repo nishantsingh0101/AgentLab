@@ -8,7 +8,11 @@ Every team now writes a `CLAUDE.md` (or `AGENTS.md`, or skills) for its coding a
 
 Toggle Wars (WeMakeDevs × Flagsmith), **Track 02: AI Agents and Feature Flags**.
 
+![The AgentLab console after shipping: the change under test, 112 agent runs, Flagsmith's verdict, and the human gate](docs/console.jpg)
+
 ## How it works
+
+![How AgentLab works](docs/how-it-works.jpg)
 
 ```
  instructions/control.md ──┐                                               ┌─ tests_passed
@@ -19,7 +23,7 @@ Toggle Wars (WeMakeDevs × Flagsmith), **Track 02: AI Agents and Feature Flags**
 ```
 
 1. **`npm run setup`** creates everything in Flagsmith through the Admin API: the multivariate flag `agent_instructions` (control `control`, variant `candidate`), three metrics, and a 50/50 experiment with a written hypothesis.
-2. **`npm run run -- 40`** runs the coding agent on the benchmark. Each run is a new Flagsmith identity; `getExperimentFlag('agent_instructions')` picks its CLAUDE.md and records the exposure. The agent (Qwen 3.8 27B on Groq) gets a ticket, writes the file, and real tests grade it. Like an agent iterating on CI, it sees the failing test output and can try again, up to three turns. Then `trackEvent` sends:
+2. **`npm run run -- 120`** runs the coding agent on the benchmark. Each run is a new Flagsmith identity; `getExperimentFlag('agent_instructions')` picks its CLAUDE.md and records the exposure. The agent (Qwen 3.8 27B on Groq) gets a ticket, writes the file, and real tests grade it. Like an agent iterating on CI, it sees the failing test output and can try again, up to three turns. Then `trackEvent` sends:
    - `tests_passed`: 1 or 0 (primary, higher is better)
    - `agent_turns`: 1 to 3 (lower is better)
    - `tokens_used`: total tokens for the run (lower is better, the cost guardrail)
@@ -36,7 +40,27 @@ Six tickets written the way a teammate files them ("Write `addVat(amount, ratePe
 
 ## Results
 
-RESULTS_PLACEHOLDER
+Experiment #16 on self-hosted Flagsmith, model Qwen 3.8 27B on Groq, up to three turns per ticket. The rule said ship; approval was typed into the console's gate (in the recorded demo, by the recording script), and the agent completed the experiment and opened [pull request #1](https://github.com/nishantsingh0101/AgentLab/pull/1), which still waits for a human to review and merge.
+
+**From the harness log** (one line per run, written when the tests graded it, with the arm Flagsmith assigned):
+
+| | Current CLAUDE.md | With team conventions | Change |
+|---|---|---|---|
+| Runs | 61 | 51 | |
+| Tests passed | 69% (42 of 61) | **100% (51 of 51)** | +31 points |
+| Passed on the first try | 0% | 51% | |
+| Turns per ticket | 3.00 | **1.49** | **-50%** |
+| Tokens per run | 2,096 | **948** | **-55%** |
+
+The conventions cost about 120 extra tokens per prompt, and save far more by not making the agent fail, read the test output and try again. Better and half the price.
+
+**From Flagsmith** (its Bayesian engine, read through the Admin API): tests passed 59% vs 93%, a +56.8% lift with a 95% interval of +24% to +89% and over 99% chance to win; turns -46%; tokens -51%. All three cleared the decision rule.
+
+![Flagsmith: over 99% winner probability, candidate +56.8%](docs/flagsmith-experiment.jpg)
+
+**What we got wrong, and what it means.** Flagsmith's numbers count 126 identities while the harness ran 112 in this experiment: 14 identities from our earlier two-turn experiment (#15, same flag) were included, and running several SDK instances in parallel inside one process re-sent some events (25 runs have duplicate events). Both make Flagsmith's numbers noisier, not different in direction: the clean log above, on experiment #16 alone, gives the same verdict with a bigger margin (over 99.99% by a Beta-Binomial comparison). Runs now go one at a time by default (`WORKERS=1`), and each new experiment should get fresh identities, which the harness already does.
+
+**Two Flagsmith facts we learned the hard way** (from its source, `experimentation/constants.py`): it shows no chance to win until **each** variant has **50 identities** (`RESULTS_MIN_IDENTITIES_PER_VARIANT`), and the sample-ratio check needs 100 in total. Plan for at least 100 agent runs.
 
 ## Run it
 
@@ -51,9 +75,10 @@ git clone https://github.com/Flagsmith/flagsmith && cd flagsmith && docker compo
 npm install
 cp .env.example .env          # add GROQ_API_KEY, FLAGSMITH_EMAIL, FLAGSMITH_PASSWORD
 npm run setup                 # flag, metrics and experiment, via the Admin API
-npm run run -- 40             # 40 real agent runs, assigned by Flagsmith
+npm run run -- 120            # real agent runs, assigned by Flagsmith (it needs 50 per arm)
 npm run console               # the console: watch the runs, read the verdict, approve
 npm run verdict               # or the same in the terminal: it waits for you to type "ship"
+npm test                      # the benchmark is valid, and the rule never ships early
 ```
 
 To test your own instructions, put your current file in `instructions/control.md`, your change in `instructions/candidate.md`, and your own tickets and tests in `bench/tasks.mjs`.

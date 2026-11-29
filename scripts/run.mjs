@@ -68,8 +68,10 @@ async function agent(instructions, task, dir) {
 
 const stamp = Date.now().toString(36)
 const tally = {}
-// Several runs at once: each is independent (its own identity, folder and events).
-const WORKERS = Number(ENV.WORKERS || 3)
+// One run at a time by default. Several SDK instances in one process re-sent each
+// other's buffered events in our experiment #16, so parallel runs (WORKERS=3)
+// should only be used with separate processes.
+const WORKERS = Number(ENV.WORKERS || 1)
 let next = 0
 await Promise.all(Array.from({ length: WORKERS }, async () => {
   while (next < RUNS) {
