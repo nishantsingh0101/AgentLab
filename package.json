@@ -1,0 +1,16 @@
+{
+  "name": "agentlab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A/B test your coding agent's instructions (CLAUDE.md) with Flagsmith Experimentation. A human approves the winner as a pull request.",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "run": "node scripts/run.mjs",
+    "verdict": "node scripts/verdict.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@flagsmith/flagsmith": "^12.6.0"
+  }
+}
