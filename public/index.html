@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AgentLab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f2ede2'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia' font-weight='700' font-size='20' fill='%232a46a3'%3EA%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -100,7 +101,17 @@
   .btn { font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; padding: 8px 14px; border: 1.5px solid var(--ink); background: transparent; border-radius: 3px; cursor: pointer; color: var(--ink); text-decoration: none; }
   .btn:hover { background: var(--ink); color: var(--paper); }
   footer { margin-top: 44px; font-size: 12px; color: var(--mute); display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 14px; }
-  @media (max-width: 900px) { .two, .tally, .gate, .rule { grid-template-columns: 1fr; } .m { grid-template-columns: 1fr; } .wrap { padding: 20px 16px 60px; } }
+  @media (max-width: 900px) {
+    .two, .tally, .gate, .rule { grid-template-columns: 1fr; } .m { grid-template-columns: 1fr; gap: 10px; } .wrap { padding: 20px 16px 60px; }
+    header { flex-direction: column; align-items: flex-start; } .meta { text-align: left; } .meta .mono { overflow-wrap: anywhere; }
+    .actions { justify-content: flex-start !important; flex-wrap: wrap; } .brand { font-size: 44px; }
+    .feed { overflow-x: auto; } .feed table { min-width: 560px; } .ch { text-align: left; } .h { flex-wrap: wrap; }
+    .gate { padding: 20px 18px 70px; gap: 22px; } .verdict { font-size: 34px; }
+    .field { flex-wrap: wrap; } .field input { min-width: 0; width: 100%; } .field button { padding: 12px 22px; }
+    .steps li { overflow-wrap: anywhere; } .gate > div { min-width: 0; }
+    .stamp { right: 18px; top: auto; bottom: 14px; transform: rotate(-8deg) scale(.75); transform-origin: right bottom; } .stamp.on { animation: none; opacity: .88; }
+    footer { flex-direction: column; gap: 4px; }
+  }
 </style>
 </head>
 <body>
@@ -129,7 +140,7 @@
   </section>
 
   <section>
-    <div class="h"><span class="n">2</span><h2>Agent runs</h2><p>Each run is a Flagsmith identity. Real tests grade the code. Results go back as events.</p></div>
+    <div class="h"><span class="n">2</span><h2>Agent runs</h2><p>Each run is a Flagsmith identity. Real tests grade the code. Counted here from the harness log, one line per graded run.</p></div>
     <div class="tally" id="tally"></div>
     <div class="card feed"><table><thead><tr><th>Run (identity)</th><th>CLAUDE.md</th><th>Ticket</th><th>Tests</th><th>Turns</th><th>Tokens</th></tr></thead><tbody id="feed"></tbody></table></div>
   </section>
@@ -137,6 +148,7 @@
   <section>
     <div class="h"><span class="n">3</span><h2>Flagsmith's verdict</h2><p id="computed">Bayesian result from Flagsmith Experimentation, read through the Admin API.</p></div>
     <div class="card"><div class="metrics" id="metrics"></div><div class="rule" id="rule"></div></div>
+    <p class="hint" style="margin-top:10px">These numbers are Flagsmith's own, computed from the SDK events of every identity in the experiment, so they can differ a little from the harness tallies above. The decision uses Flagsmith's.</p>
   </section>
 
   <section>
@@ -207,21 +219,30 @@ function renderReadout(r) {
   ]
   $('rule').innerHTML = checks.map(([a, b, ok, v]) => `<div><b class="${ok ? 'met' : 'unmet'}">${ok ? 'Met' : 'Not met'} · ${a}</b>${b} <span class="mono" style="float:right">${v}</span></div>`).join('')
   $('verdict').innerHTML = `<small>Verdict under the rule, written before the runs</small>${esc(r.verdict.charAt(0) + r.verdict.slice(1).toLowerCase())}`
+  const done = !!state?.shipped || st === 'completed'
+  if (done) {
+    $('why').textContent = 'Shipped. Flagsmith rolled the candidate out through agent_instructions, and the new CLAUDE.md waits in a pull request for review.'
+    $('ship').disabled = true
+    return
+  }
   $('why').textContent = r.verdict === 'SHIP CANDIDATE' ? 'Flagsmith is confident the candidate CLAUDE.md passes more tests, and the token cost is within the limit. The agent has stopped and is waiting for a person.' : r.verdict === 'NOT ENOUGH RUNS' ? 'Not enough runs yet for Flagsmith to call it. Nothing will ship.' : r.verdict === 'WAITING FOR FLAGSMITH' ? 'Flagsmith computes a chance to win once each arm has enough runs (about 50). Until then, nothing will ship.' : 'The rule is not met. Nothing will ship.'
   $('ship').disabled = !(r.verdict === 'SHIP CANDIDATE' && $('confirm').value.trim().toLowerCase() === 'ship') || !!state?.shipped
 }
 
-function renderShipped(s) {
-  if (!s) return
+function renderShipped(s, completed) {
+  if (!s && !completed) return
   $('stamp').classList.add('on')
+  $('ship').disabled = true; $('ship').textContent = 'Approved'
+  $('confirm').disabled = true; $('confirm').value = 'ship'
+  if (!s) { $('hint').textContent = 'This experiment is completed in Flagsmith.'; return }
   $('steps').innerHTML = s.steps.map((x) => `<li>${esc(x).replace(/(https:\/\/\S+)/, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</li>`).join('')
-  $('ship').disabled = true; $('confirm').disabled = true; $('hint').textContent = `Approved by a person at ${new Date(s.at).toLocaleTimeString()}.`
+  $('hint').textContent = `Approved at ${new Date(s.at).toLocaleString()}.`
 }
 
 async function load() {
   const s = await (await fetch('/api/state')).json(); state = s
   if (!$('control').innerHTML) renderDocs(s)
-  renderRuns(s.runs); renderReadout(s.readout); renderShipped(s.shipped)
+  renderRuns(s.runs); renderReadout(s.readout); renderShipped(s.shipped, String(s.readout?.experiment?.status).toLowerCase() === 'completed')
   $('dash').href = s.dashboard
 }
 $('confirm').addEventListener('input', () => state && renderReadout(state.readout))
@@ -231,7 +252,7 @@ $('ship').addEventListener('click', async () => {
   const res = await fetch('/api/ship', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: $('confirm').value }) })
   const out = await res.json(); $('ship').textContent = 'Approve'
   if (!res.ok) { $('hint').textContent = out.error; return }
-  state.shipped = out; renderShipped(out); load()
+  state.shipped = out; renderShipped(out, true); load()
 })
 setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString() }, 1000)
 load(); setInterval(load, 3000)

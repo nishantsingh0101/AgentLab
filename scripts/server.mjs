@@ -4,13 +4,15 @@
 // Flagsmith's verdict, and an approval panel. Nothing ships until a person
 // types "ship" in that panel.
 import { createServer } from 'node:http'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { ENV } from './lib.mjs'
 import { refresh, readout, ship } from './agent.mjs'
 
 const PORT = Number(process.env.PORT || 4173)
 let cache = { at: 0, value: null }
-let shipped = null
+// The approval record survives restarts, so the gate never offers to ship twice.
+const SHIPPED_FILE = `.work/shipped-${ENV.FLAGSMITH_EXPERIMENT_ID}.json`
+let shipped = existsSync(SHIPPED_FILE) ? JSON.parse(readFileSync(SHIPPED_FILE, 'utf8')) : null
 
 async function currentReadout(force = false) {
   if (!force && cache.value && Date.now() - cache.at < 8000) return cache.value
@@ -49,8 +51,11 @@ createServer(async (req, res) => {
       const { confirm } = await body(req)
       if (String(confirm).trim().toLowerCase() !== 'ship') return json(res, 400, { error: 'Type "ship" to approve.' })
       const r = await currentReadout(true)
+      if (shipped || String(r.experiment?.status).toLowerCase() === 'completed') return json(res, 409, { error: 'This experiment is already completed. Nothing more to ship.' })
       if (r.verdict !== 'SHIP CANDIDATE') return json(res, 409, { error: `The rule does not allow shipping: ${r.verdict}` })
       shipped = { ...(await ship(r)), at: new Date().toISOString() }
+      mkdirSync('.work', { recursive: true })
+      writeFileSync(SHIPPED_FILE, JSON.stringify(shipped, null, 1))
       cache.at = 0
       return json(res, 200, shipped)
     }

@@ -7,6 +7,7 @@ import { refresh, readout, toMarkdown, ship } from './agent.mjs'
 await refresh()
 const r = await readout()
 console.log(toMarkdown(r))
+if (String(r.experiment.status).toLowerCase() === 'completed') { console.log('This experiment is already completed in Flagsmith. Nothing more to ship.'); process.exit(0) }
 if (r.verdict !== 'SHIP CANDIDATE') process.exit(0)
 
 console.log('The agent will now complete the Flagsmith experiment (rolling out the candidate) and open a pull request with the new CLAUDE.md.')
