@@ -8,6 +8,8 @@ Every team now writes a `CLAUDE.md` (or `AGENTS.md`, or skills) for its coding a
 
 Toggle Wars (WeMakeDevs × Flagsmith), **Track 02: AI Agents and Feature Flags**.
 
+**Demo video (1:57): https://youtu.be/s9VIOrCoJlE**
+
 ![The AgentLab console after shipping: the change under test, 112 agent runs, Flagsmith's verdict, and the human gate](docs/console.jpg)
 
 ## How it works
