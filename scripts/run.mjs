@@ -66,7 +66,8 @@ async function agent(instructions, task, dir) {
   }
 }
 
-const stamp = Date.now().toString(36)
+// Unique per process, so parallel processes never share an identity.
+const stamp = `${Date.now().toString(36)}${process.pid.toString(36)}`
 const tally = {}
 // One run at a time by default. Several SDK instances in one process re-sent each
 // other's buffered events in our experiment #16, so parallel runs (WORKERS=3)

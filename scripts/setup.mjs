@@ -13,7 +13,12 @@ step('logged in to self-hosted Flagsmith')
 
 const orgs = await all('/api/v1/organisations/')
 const org = orgs.find((o) => o.name === ORG) ?? (await api('POST', '/api/v1/organisations/', { name: ORG }))
-const project = (await all(`/api/v1/projects/?organisation=${org.id}`)).find((p) => p.name === PROJECT) ?? (await api('POST', '/api/v1/projects/', { name: PROJECT, organisation: org.id }))
+const project = (await all(`/api/v1/projects/?organisation=${org.id}`)).find((p) => p.name === PROJECT) ??
+  (await api('POST', '/api/v1/projects/', { name: PROJECT, organisation: org.id }).catch((e) => {
+    // Self-hosted Flagsmith without a licence allows one project per organisation.
+    if (/403/.test(e.message)) throw new Error(`Flagsmith would not create project "${PROJECT}" in organisation "${ORG}" (it allows one project per organisation without a licence). Set AGENTLAB_ORG in .env to a new organisation name.`)
+    throw e
+  }))
 const env = (await all(`/api/v1/environments/?project=${project.id}`)).find((e) => e.name === 'Production') ?? (await api('POST', '/api/v1/environments/', { name: 'Production', project: project.id }))
 step(`organisation "${ORG}", project "${PROJECT}", environment "Production"`)
 

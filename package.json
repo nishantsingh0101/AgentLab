@@ -7,6 +7,7 @@
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "run": "node scripts/run.mjs",
+    "run:parallel": "node scripts/run-parallel.mjs",
     "verdict": "node scripts/verdict.mjs",
     "console": "node scripts/server.mjs",
     "test": "node --test test/*.test.mjs"
