@@ -26,15 +26,18 @@ async function ask(messages) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ENV.GROQ_API_KEY}` },
         body: JSON.stringify({ model: MODEL, temperature: 0.2, max_tokens: 1200, messages }),
+        // A request that hangs would block this run forever: give up after a minute and retry.
+        signal: AbortSignal.timeout(60_000),
       })
     } catch {
-      // A dropped connection is not an answer: wait and try again.
+      // A dropped or hung connection is not an answer: wait and try again.
       await wait(5000)
       continue
     }
     if (res.status === 429) { await wait(Number(res.headers.get('retry-after') || 8) * 1000 + 500 + Math.random() * 3000); continue }
     if (!res.ok) throw new Error(`model ${res.status} ${(await res.text()).slice(0, 200)}`)
-    const data = await res.json()
+    let data
+    try { data = await res.json() } catch { await wait(3000); continue }
     const raw = data.choices?.[0]?.message?.content ?? ''
     const code = raw.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s\S]*?```(?:javascript|js|mjs)?\n/, '').replace(/```[\s\S]*$/, '').trim()
     return { code, tokens: data.usage?.total_tokens ?? 0 }
@@ -85,7 +88,11 @@ await Promise.all(Array.from({ length: WORKERS }, async () => {
 async function runOne(i) {
   const identity = `run_${stamp}_${String(i).padStart(3, '0')}`
   const fs = createFlagsmithInstance()
-  await fs.init({ environmentID: ENV.FLAGSMITH_ENVIRONMENT_KEY, api: `${BASE}/api/v1/`, identity, cacheFlags: false, enableEvents: true, eventProcessorConfig: { eventsApiUrl: `${BASE}/api/` } })
+  // Never wait forever on Flagsmith either; a timed-out run is logged and skipped.
+  await Promise.race([
+    fs.init({ environmentID: ENV.FLAGSMITH_ENVIRONMENT_KEY, api: `${BASE}/api/v1/`, identity, cacheFlags: false, enableEvents: true, eventProcessorConfig: { eventsApiUrl: `${BASE}/api/` } }),
+    wait(20_000).then(() => { throw new Error('Flagsmith did not answer in 20 seconds') }),
+  ])
   const arm = String(fs.getExperimentFlag(FLAG)?.value ?? CONTROL)
   const instructions = readFileSync(`instructions/${arm}.md`, 'utf8')
   const task = TASKS[i % TASKS.length]
