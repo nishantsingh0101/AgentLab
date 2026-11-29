@@ -8,7 +8,8 @@
     "setup": "node scripts/setup.mjs",
     "run": "node scripts/run.mjs",
     "verdict": "node scripts/verdict.mjs",
-    "console": "node scripts/server.mjs"
+    "console": "node scripts/server.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "license": "MIT",
   "dependencies": {

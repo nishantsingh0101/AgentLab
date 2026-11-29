@@ -18,7 +18,8 @@ if (!ENV.FLAGSMITH_ENVIRONMENT_KEY || !ENV.GROQ_API_KEY) throw new Error('run sc
 
 /** One model call. Returns the file content and the tokens it cost. */
 async function ask(messages) {
-  for (let attempt = 0; attempt < 6; attempt++) {
+  // Free-tier limits are per minute: back off and keep trying rather than give up.
+  for (let attempt = 0; attempt < 40; attempt++) {
     let res
     try {
       res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -31,7 +32,7 @@ async function ask(messages) {
       await wait(5000)
       continue
     }
-    if (res.status === 429) { await wait(Number(res.headers.get('retry-after') || 8) * 1000 + 500); continue }
+    if (res.status === 429) { await wait(Number(res.headers.get('retry-after') || 8) * 1000 + 500 + Math.random() * 3000); continue }
     if (!res.ok) throw new Error(`model ${res.status} ${(await res.text()).slice(0, 200)}`)
     const data = await res.json()
     const raw = data.choices?.[0]?.message?.content ?? ''
@@ -67,7 +68,18 @@ async function agent(instructions, task, dir) {
 
 const stamp = Date.now().toString(36)
 const tally = {}
-for (let i = 0; i < RUNS; i++) {
+// Several runs at once: each is independent (its own identity, folder and events).
+const WORKERS = Number(ENV.WORKERS || 3)
+let next = 0
+await Promise.all(Array.from({ length: WORKERS }, async () => {
+  while (next < RUNS) {
+    const i = next++
+    // One failed run is logged and skipped; it never stops the batch.
+    await runOne(i).catch((e) => console.log(`${String(i + 1).padStart(3)}/${RUNS}  skipped: ${e.message}`))
+  }
+}))
+
+async function runOne(i) {
   const identity = `run_${stamp}_${String(i).padStart(3, '0')}`
   const fs = createFlagsmithInstance()
   await fs.init({ environmentID: ENV.FLAGSMITH_ENVIRONMENT_KEY, api: `${BASE}/api/v1/`, identity, cacheFlags: false, enableEvents: true, eventProcessorConfig: { eventsApiUrl: `${BASE}/api/` } })
@@ -89,6 +101,7 @@ for (let i = 0; i < RUNS; i++) {
   appendFileSync('.work/runs.jsonl', JSON.stringify({ experiment: Number(ENV.FLAGSMITH_EXPERIMENT_ID), identity, arm, task: task.id, pass: r.pass, turns: r.turns, tokens: r.tokens, at: new Date().toISOString() }) + '\n')
   console.log(`${String(i + 1).padStart(3)}/${RUNS}  ${arm.padEnd(9)}  ${task.id.padEnd(9)}  ${r.pass ? 'PASS' : 'FAIL'}  turns ${r.turns}  tokens ${r.tokens}`)
 }
+
 // Give the last event batch time to leave before the process exits.
 await wait(4000)
 console.log('\nSummary (this run):')

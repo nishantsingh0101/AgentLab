@@ -207,7 +207,7 @@ function renderReadout(r) {
   ]
   $('rule').innerHTML = checks.map(([a, b, ok, v]) => `<div><b class="${ok ? 'met' : 'unmet'}">${ok ? 'Met' : 'Not met'} · ${a}</b>${b} <span class="mono" style="float:right">${v}</span></div>`).join('')
   $('verdict').innerHTML = `<small>Verdict under the rule, written before the runs</small>${esc(r.verdict.charAt(0) + r.verdict.slice(1).toLowerCase())}`
-  $('why').textContent = r.verdict === 'SHIP CANDIDATE' ? 'Flagsmith is confident the candidate CLAUDE.md passes more tests, and the token cost is within the limit. The agent has stopped and is waiting for a person.' : r.verdict === 'NOT ENOUGH RUNS' ? 'Not enough runs yet for Flagsmith to call it. Nothing will ship.' : 'The rule is not met. Nothing will ship.'
+  $('why').textContent = r.verdict === 'SHIP CANDIDATE' ? 'Flagsmith is confident the candidate CLAUDE.md passes more tests, and the token cost is within the limit. The agent has stopped and is waiting for a person.' : r.verdict === 'NOT ENOUGH RUNS' ? 'Not enough runs yet for Flagsmith to call it. Nothing will ship.' : r.verdict === 'WAITING FOR FLAGSMITH' ? 'Flagsmith computes a chance to win once each arm has enough runs (about 50). Until then, nothing will ship.' : 'The rule is not met. Nothing will ship.'
   $('ship').disabled = !(r.verdict === 'SHIP CANDIDATE' && $('confirm').value.trim().toLowerCase() === 'ship') || !!state?.shipped
 }
 

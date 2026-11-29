@@ -29,6 +29,21 @@ export async function refresh() {
   return false
 }
 
+/**
+ * The decision rule, written before any run. Pure, so it is unit tested.
+ * metrics: [{ event, n: { control, candidate }, chance, lift }]
+ */
+export function decide(metrics, rule = RULE) {
+  const primary = metrics.find((m) => m.event === 'tests_passed')
+  const tokens = metrics.find((m) => m.event === 'tokens_used')
+  if (!primary || Math.min(primary.n.control, primary.n.candidate) < rule.minPerArm) return 'NOT ENOUGH RUNS'
+  // Flagsmith only computes a chance to win once each arm has 50 identities.
+  if (primary.chance == null) return 'WAITING FOR FLAGSMITH'
+  if (primary.chance >= rule.chanceToShip && tokens?.lift != null && tokens.lift <= rule.maxTokenRise) return 'SHIP CANDIDATE'
+  if (primary.chance <= 1 - rule.chanceToShip) return 'KEEP CURRENT'
+  return 'INCONCLUSIVE'
+}
+
 /** Flagsmith's current numbers, shaped for people, with the verdict under the rule. */
 export async function readout() {
   await ensureLogin()
@@ -45,14 +60,7 @@ export async function readout() {
       n: { control: arm(event, 'control')?.n ?? 0, candidate: arm(event, VARIANT)?.n ?? 0 },
       lift: inf.lift ?? null, ciLow: inf.ci_low ?? null, ciHigh: inf.ci_high ?? null, chance: inf.chance_to_win ?? null }
   })
-  const primary = metrics.find((m) => m.event === 'tests_passed')
-  const tokens = metrics.find((m) => m.event === 'tokens_used')
-  const enough = Math.min(primary.n.control, primary.n.candidate) >= RULE.minPerArm
-  let verdict = 'INCONCLUSIVE'
-  if (!results?.payload) verdict = 'NO DATA'
-  else if (!enough) verdict = 'NOT ENOUGH RUNS'
-  else if ((primary.chance ?? 0) >= RULE.chanceToShip && (tokens.lift ?? 0) <= RULE.maxTokenRise) verdict = 'SHIP CANDIDATE'
-  else if ((primary.chance ?? 1) <= 1 - RULE.chanceToShip) verdict = 'KEEP CURRENT'
+  const verdict = results?.payload ? decide(metrics, RULE) : 'NO DATA'
   return { experiment: { id: experiment.id, name: experiment.name, hypothesis: experiment.hypothesis, status: experiment.status },
     computedAt: results?.as_of ?? null, metrics, verdict, rule: RULE }
 }
