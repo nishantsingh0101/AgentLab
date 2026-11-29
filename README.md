@@ -19,11 +19,12 @@ Toggle Wars (WeMakeDevs × Flagsmith), **Track 02: AI Agents and Feature Flags**
 ```
 
 1. **`npm run setup`** creates everything in Flagsmith through the Admin API: the multivariate flag `agent_instructions` (control `control`, variant `candidate`), three metrics, and a 50/50 experiment with a written hypothesis.
-2. **`npm run run -- 40`** runs the coding agent on the benchmark. Each run is a new Flagsmith identity; `getExperimentFlag('agent_instructions')` picks its CLAUDE.md and records the exposure. The agent (Qwen 3.8 27B on Groq) gets a ticket, writes the file, and real tests grade it. Like CI on a pull request, it sees the failing test output once and can try again. Then `trackEvent` sends:
+2. **`npm run run -- 40`** runs the coding agent on the benchmark. Each run is a new Flagsmith identity; `getExperimentFlag('agent_instructions')` picks its CLAUDE.md and records the exposure. The agent (Qwen 3.8 27B on Groq) gets a ticket, writes the file, and real tests grade it. Like an agent iterating on CI, it sees the failing test output and can try again, up to three turns. Then `trackEvent` sends:
    - `tests_passed`: 1 or 0 (primary, higher is better)
-   - `agent_turns`: 1 or 2 (lower is better)
+   - `agent_turns`: 1 to 3 (lower is better)
    - `tokens_used`: total tokens for the run (lower is better, the cost guardrail)
-3. **`npm run verdict`** is the agent. It asks Flagsmith to recompute, reads the Bayesian result through the Admin API, applies the decision rule and writes a plain-English readout. If the rule says ship, it **stops and asks a person**. On `ship` it calls Flagsmith to complete the experiment and roll out the winning variant, then opens a pull request that replaces `CLAUDE.md`, with the readout as the description. Anything else, and nothing changes.
+3. **`npm run console`** opens the AgentLab console at http://localhost:4173: both CLAUDE.md versions with the change marked, the runs as they arrive, Flagsmith's verdict against the rule, and the human gate. The terminal version is `npm run verdict`.
+4. **The agent** (`scripts/agent.mjs`, used by both). It asks Flagsmith to recompute, reads the Bayesian result through the Admin API, applies the decision rule and writes a plain-English readout. If the rule says ship, it **stops and asks a person**. On `ship` it calls Flagsmith to complete the experiment and roll out the winning variant, then opens a pull request that replaces `CLAUDE.md`, with the readout as the description. Anything else, and nothing changes.
 
 ### The decision rule (written before any run)
 
@@ -51,7 +52,8 @@ npm install
 cp .env.example .env          # add GROQ_API_KEY, FLAGSMITH_EMAIL, FLAGSMITH_PASSWORD
 npm run setup                 # flag, metrics and experiment, via the Admin API
 npm run run -- 40             # 40 real agent runs, assigned by Flagsmith
-npm run verdict               # readout, then it waits for you to type "ship"
+npm run console               # the console: watch the runs, read the verdict, approve
+npm run verdict               # or the same in the terminal: it waits for you to type "ship"
 ```
 
 To test your own instructions, put your current file in `instructions/control.md`, your change in `instructions/candidate.md`, and your own tickets and tests in `bench/tasks.mjs`.
@@ -69,7 +71,7 @@ To test your own instructions, put your current file in `instructions/control.md
 ## Honest limits
 
 - Six tickets and one model is a small benchmark. The point is the loop, which works for any instructions, tickets and model.
-- The agent is a minimal one (one file, up to two turns), not Claude Code itself. Swapping in a headless coding agent only changes `scripts/run.mjs`.
+- The agent is a minimal one (one file, up to three turns), not Claude Code itself. Swapping in a headless coding agent only changes `scripts/run.mjs`.
 - The human approval is a typed `ship` in the terminal, plus the pull request review. Nothing ships without both.
 
 MIT licence.

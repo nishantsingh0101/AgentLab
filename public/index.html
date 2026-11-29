@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentLab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f2ede2; --paper-2: #ebe4d5; --ink: #1c1a16; --ink-2: #4a463d; --mute: #8a8473;
+    --grid: rgba(60, 90, 140, .09); --blue: #2a46a3; --red: #c2361d; --green: #2f6b3a; --line: rgba(28,26,22,.16);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--paper); }
+  body {
+    color: var(--ink); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5;
+    background-color: var(--paper);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px; min-height: 100vh;
+  }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 36px 40px 80px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; border-bottom: 2px solid var(--ink); padding-bottom: 18px; }
+  .brand { font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; letter-spacing: -.02em; line-height: .9; }
+  .brand i { font-weight: 400; font-style: italic; color: var(--blue); }
+  .sub { font-size: 14px; color: var(--ink-2); margin-top: 8px; max-width: 560px; }
+  .meta { text-align: right; font-size: 13px; color: var(--ink-2); }
+  .meta b { color: var(--ink); }
+  .pill { display: inline-block; margin-top: 6px; padding: 3px 10px; border: 1.5px solid currentColor; border-radius: 999px; font: 600 11px 'IBM Plex Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
+  .pill.running { color: var(--green); } .pill.completed { color: var(--red); }
+  section { margin-top: 40px; }
+  .h { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
+  .h .n { font: 600 12px 'IBM Plex Mono', monospace; color: var(--blue); border: 1.5px solid var(--blue); border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; flex: none; }
+  .h h2 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 28px; letter-spacing: -.01em; }
+  .h p { color: var(--mute); font-size: 13px; }
+  .card { background: rgba(255,255,255,.55); border: 1.5px solid var(--line); border-radius: 4px; box-shadow: 3px 3px 0 rgba(28,26,22,.07); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .doc { padding: 0; overflow: hidden; }
+  .doc .tab { display: flex; justify-content: space-between; padding: 10px 16px; border-bottom: 1.5px solid var(--line); font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
+  .doc .tab span:last-child { color: var(--mute); font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .doc pre { padding: 14px 16px; font: 13px/1.65 'IBM Plex Mono', monospace; white-space: pre-wrap; color: var(--ink-2); min-height: 260px; }
+  .doc pre .ln { display: block; min-height: 1.65em; margin: 0 -16px; padding: 0 16px; border-left: 3px solid transparent; }
+  .doc pre .ln.add { background: rgba(42,70,163,.09); color: var(--blue); border-left-color: var(--blue); }
+  .arm { display: inline-block; width: 20px; height: 20px; border-radius: 50%; color: #fff; font: 600 11px/20px 'IBM Plex Mono', monospace; text-align: center; margin-right: 8px; }
+  .arm.a { background: var(--ink-2); } .arm.b { background: var(--blue); }
+  .tally { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+  .tal { padding: 16px 18px; }
+  .tal .top { display: flex; justify-content: space-between; align-items: center; font: 600 12px 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: .06em; }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .num b { display: block; font-family: 'Fraunces', serif; font-weight: 800; font-size: 40px; line-height: 1; letter-spacing: -.02em; }
+  .num span { font-size: 12px; color: var(--mute); }
+  .feed { max-height: 340px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font: 13px 'IBM Plex Mono', monospace; }
+  th { text-align: left; font-weight: 600; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); padding: 10px 14px; border-bottom: 1.5px solid var(--line); position: sticky; top: 0; background: var(--paper-2); }
+  td { padding: 8px 14px; border-bottom: 1px dashed var(--line); }
+  tr.new td { animation: flash 1.6s ease; }
+  @keyframes flash { from { background: rgba(42,70,163,.16); } to { background: transparent; } }
+  .ok { color: var(--green); font-weight: 600; } .no { color: var(--red); font-weight: 600; }
+  .dots i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink-2); margin-right: 3px; }
+  .dots i.f { background: var(--ink-2); }
+  .metrics { padding: 6px 20px 18px; }
+  .m { display: grid; grid-template-columns: 210px 1fr 170px; gap: 22px; align-items: center; padding: 16px 0; border-bottom: 1px dashed var(--line); }
+  .m:last-child { border-bottom: 0; }
+  .m .lab b { font-family: 'Fraunces', serif; font-weight: 600; font-size: 19px; display: block; }
+  .m .lab span { font-size: 12px; color: var(--mute); }
+  .vs { font: 13px 'IBM Plex Mono', monospace; color: var(--ink-2); margin-bottom: 8px; }
+  .vs b { color: var(--ink); }
+  .bar { position: relative; height: 14px; border: 1.5px solid var(--ink); border-radius: 2px; background: repeating-linear-gradient(45deg, transparent 0 5px, rgba(28,26,22,.06) 5px 6px); }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--blue); transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+  .bar em { position: absolute; left: 95%; top: -6px; bottom: -6px; border-left: 2px dashed var(--red); }
+  .bar .half { position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid rgba(28,26,22,.35); }
+  .ch { text-align: right; }
+  .ch b { font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1; }
+  .ch span { display: block; font-size: 12px; color: var(--mute); }
+  .rule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1.5px solid var(--line); }
+  .rule div { padding: 14px 20px; border-right: 1px dashed var(--line); font-size: 13px; }
+  .rule div:last-child { border-right: 0; }
+  .rule b { display: block; font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
+  .met { color: var(--green); } .unmet { color: var(--red); }
+  .gate { position: relative; padding: 28px 30px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 34px; align-items: center; overflow: hidden; }
+  .verdict { font-family: 'Fraunces', serif; font-weight: 800; font-size: 46px; line-height: .95; letter-spacing: -.02em; }
+  .verdict small { display: block; font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .1em; color: var(--mute); margin-bottom: 10px; text-transform: uppercase; }
+  .gate p.why { margin-top: 12px; color: var(--ink-2); max-width: 520px; }
+  .will { font-size: 13px; color: var(--ink-2); margin-bottom: 12px; }
+  .will li { margin-left: 18px; }
+  .field { display: flex; gap: 10px; }
+  .field input { flex: 1; font: 600 18px 'IBM Plex Mono', monospace; padding: 12px 14px; border: 2px solid var(--ink); background: #fffdf7; border-radius: 3px; outline: none; }
+  .field input:focus { border-color: var(--blue); }
+  .field button { font: 600 14px 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; padding: 0 22px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; }
+  .field button:disabled { background: transparent; color: var(--mute); border-color: var(--line); cursor: not-allowed; }
+  .hint { font-size: 12px; color: var(--mute); margin-top: 8px; }
+  .stamp { position: absolute; right: 40px; top: 18px; transform: rotate(-11deg) scale(1.4); opacity: 0; border: 4px solid var(--red); color: var(--red); padding: 8px 18px; font: 800 34px 'Fraunces', serif; letter-spacing: .08em; border-radius: 6px; pointer-events: none; mix-blend-mode: multiply; }
+  .stamp.on { animation: stamp .45s cubic-bezier(.3,1.6,.5,1) forwards; }
+  @keyframes stamp { to { opacity: .88; transform: rotate(-11deg) scale(1); } }
+  .steps { margin-top: 14px; font: 13px 'IBM Plex Mono', monospace; }
+  .steps li { list-style: none; padding: 4px 0; }
+  .steps a { color: var(--blue); }
+  .actions { display: flex; gap: 10px; }
+  .btn { font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; padding: 8px 14px; border: 1.5px solid var(--ink); background: transparent; border-radius: 3px; cursor: pointer; color: var(--ink); text-decoration: none; }
+  .btn:hover { background: var(--ink); color: var(--paper); }
+  footer { margin-top: 44px; font-size: 12px; color: var(--mute); display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 14px; }
+  @media (max-width: 900px) { .two, .tally, .gate, .rule { grid-template-columns: 1fr; } .m { grid-template-columns: 1fr; } .wrap { padding: 20px 16px 60px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Agent<i>Lab</i></div>
+      <p class="sub">A/B testing your coding agent's instructions with Flagsmith. The agent reads the result and stops. A person decides what ships.</p>
+    </div>
+    <div class="meta">
+      <div class="mono" id="expname">Loading experiment</div>
+      <div><span class="pill" id="status">-</span></div>
+      <div class="actions" style="justify-content:flex-end;margin-top:10px">
+        <button class="btn" id="refresh">Ask Flagsmith to recompute</button>
+        <a class="btn" id="dash" target="_blank" rel="noopener">Open in Flagsmith</a>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <div class="h"><span class="n">1</span><h2>The change under test</h2><p>Flag <span class="mono">agent_instructions</span>: two versions of CLAUDE.md, split 50/50 by a Flagsmith experiment.</p></div>
+    <div class="two">
+      <div class="card doc"><div class="tab"><span><span class="arm a">A</span>control</span><span>the CLAUDE.md you have today</span></div><pre id="control"></pre></div>
+      <div class="card doc"><div class="tab"><span><span class="arm b">B</span>candidate</span><span>the change someone proposed</span></div><pre id="candidate"></pre></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="h"><span class="n">2</span><h2>Agent runs</h2><p>Each run is a Flagsmith identity. Real tests grade the code. Results go back as events.</p></div>
+    <div class="tally" id="tally"></div>
+    <div class="card feed"><table><thead><tr><th>Run (identity)</th><th>CLAUDE.md</th><th>Ticket</th><th>Tests</th><th>Turns</th><th>Tokens</th></tr></thead><tbody id="feed"></tbody></table></div>
+  </section>
+
+  <section>
+    <div class="h"><span class="n">3</span><h2>Flagsmith's verdict</h2><p id="computed">Bayesian result from Flagsmith Experimentation, read through the Admin API.</p></div>
+    <div class="card"><div class="metrics" id="metrics"></div><div class="rule" id="rule"></div></div>
+  </section>
+
+  <section>
+    <div class="h"><span class="n">4</span><h2>The human gate</h2><p>The agent never ships on its own.</p></div>
+    <div class="card gate">
+      <div class="stamp" id="stamp">SHIPPED</div>
+      <div>
+        <div class="verdict" id="verdict"><small>Verdict under the rule</small>Waiting</div>
+        <p class="why" id="why"></p>
+      </div>
+      <div id="approve">
+        <ul class="will">If you approve, the agent will:
+          <li>complete the Flagsmith experiment, rolling out <b>candidate</b> through the flag</li>
+          <li>open a pull request that replaces CLAUDE.md, with this readout as the description</li>
+        </ul>
+        <div class="field"><input id="confirm" placeholder='type "ship"' autocomplete="off" spellcheck="false"><button id="ship" disabled>Approve</button></div>
+        <p class="hint" id="hint">Only enabled when Flagsmith's numbers meet the rule.</p>
+        <ul class="steps" id="steps"></ul>
+      </div>
+    </div>
+  </section>
+
+  <footer><span>AgentLab · Flagsmith Experimentation, self-hosted · Toggle Wars, Track 02</span><span class="mono" id="clock"></span></footer>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const chance = (p) => p == null ? 'n/a' : p >= 0.995 ? '>99%' : p <= 0.005 ? '<1%' : Math.round(p * 100) + '%'
+const fmt = { tests_passed: (x) => Math.round(x * 100) + '%', agent_turns: (x) => x.toFixed(2), tokens_used: (x) => Math.round(x).toLocaleString() }
+let seen = 0, state = null
+
+function renderDocs(s) {
+  const control = s.instructions.control.split('\n')
+  // One row per line; lines that are new in the candidate are marked like a reviewer's pen.
+  const rows = (lines, isNew) => lines.map((l) => `<span class="ln${isNew(l) ? ' add' : ''}">${esc(l)}</span>`).join('')
+  $('control').innerHTML = rows(control, () => false)
+  $('candidate').innerHTML = rows(s.instructions.candidate.split('\n'), (l) => l.trim() !== '' && !control.includes(l))
+}
+
+function renderRuns(runs) {
+  const t = { control: { n: 0, pass: 0, first: 0, turns: 0, tokens: 0 }, candidate: { n: 0, pass: 0, first: 0, turns: 0, tokens: 0 } }
+  for (const r of runs) { const x = t[r.arm]; if (!x) continue; x.n++; x.pass += r.pass ? 1 : 0; x.first += r.pass && r.turns === 1 ? 1 : 0; x.turns += r.turns; x.tokens += r.tokens }
+  $('tally').innerHTML = ['control', 'candidate'].map((k) => { const x = t[k]; const n = x.n || 1; return `
+    <div class="card tal"><div class="top"><span><span class="arm ${k === 'control' ? 'a' : 'b'}">${k === 'control' ? 'A' : 'B'}</span>${k}</span><span class="mono" style="color:var(--mute)">${x.n} runs</span></div>
+    <div class="nums"><div class="num"><b>${x.n ? Math.round(x.pass / n * 100) : 0}%</b><span>tests passed</span></div>
+    <div class="num"><b>${x.n ? Math.round(x.first / n * 100) : 0}%</b><span>first try</span></div>
+    <div class="num"><b>${x.n ? Math.round(x.tokens / n) : 0}</b><span>tokens per run</span></div></div></div>` }).join('')
+  const rows = runs.slice().reverse().map((r, i) => `<tr class="${i < runs.length - seen ? 'new' : ''}"><td>${esc(r.identity)}</td><td><span class="arm ${r.arm === 'control' ? 'a' : 'b'}">${r.arm === 'control' ? 'A' : 'B'}</span>${esc(r.arm)}</td><td>${esc(r.task)}</td><td class="${r.pass ? 'ok' : 'no'}">${r.pass ? 'PASS' : 'FAIL'}</td><td class="dots">${[1, 2, 3].map((k) => `<i class="${k <= r.turns ? 'f' : ''}"></i>`).join('')}</td><td>${r.tokens.toLocaleString()}</td></tr>`)
+  $('feed').innerHTML = rows.join('') || '<tr><td colspan="6" style="color:var(--mute)">No runs yet. Start them with npm run run -- 40</td></tr>'
+  seen = runs.length
+}
+
+function renderReadout(r) {
+  if (!r || r.error) { $('metrics').innerHTML = `<p style="padding:16px 0;color:var(--mute)">${esc(r?.error || 'No result yet')}</p>`; return }
+  $('expname').innerHTML = `Experiment <b>#${r.experiment.id}</b> · ${esc(r.experiment.name)}`
+  const st = String(r.experiment.status).toLowerCase(); $('status').textContent = st; $('status').className = 'pill ' + st
+  $('computed').textContent = r.computedAt ? `Computed by Flagsmith at ${new Date(r.computedAt).toLocaleTimeString()}. Bayesian result, read through the Admin API.` : 'Flagsmith has not computed a result yet.'
+  $('metrics').innerHTML = r.metrics.map((m) => `
+    <div class="m"><div class="lab"><b>${esc(m.label)}</b><span>${m.direction === 'up' ? 'higher is better' : 'lower is better'} · <span class="mono">${m.event}</span></span></div>
+    <div><div class="vs"><span class="arm a">A</span><b>${m.control == null ? '-' : fmt[m.event](m.control)}</b> &nbsp; vs &nbsp; <span class="arm b">B</span><b>${m.candidate == null ? '-' : fmt[m.event](m.candidate)}</b>${m.lift == null ? '' : ` &nbsp;·&nbsp; ${m.lift >= 0 ? '+' : ''}${(m.lift * 100).toFixed(1)}%`}</div>
+    <div class="bar"><i style="width:${m.chance == null ? 0 : m.chance * 100}%"></i><span class="half"></span><em title="95%"></em></div></div>
+    <div class="ch"><b>${chance(m.chance)}</b><span>chance B is better</span></div></div>`).join('')
+  const p = r.metrics[0], tok = r.metrics[2]
+  const checks = [
+    ['Runs per arm', `at least ${r.rule.minPerArm}`, Math.min(p.n.control, p.n.candidate) >= r.rule.minPerArm, `${p.n.control} vs ${p.n.candidate}`],
+    ['Tests passed', `${r.rule.chanceToShip * 100}% chance B is better`, (p.chance ?? 0) >= r.rule.chanceToShip, chance(p.chance)],
+    ['Token cost', `rises no more than ${r.rule.maxTokenRise * 100}%`, tok.lift != null && tok.lift <= r.rule.maxTokenRise, tok.lift == null ? 'n/a' : `${tok.lift >= 0 ? '+' : ''}${(tok.lift * 100).toFixed(1)}%`],
+  ]
+  $('rule').innerHTML = checks.map(([a, b, ok, v]) => `<div><b class="${ok ? 'met' : 'unmet'}">${ok ? 'Met' : 'Not met'} · ${a}</b>${b} <span class="mono" style="float:right">${v}</span></div>`).join('')
+  $('verdict').innerHTML = `<small>Verdict under the rule, written before the runs</small>${esc(r.verdict.charAt(0) + r.verdict.slice(1).toLowerCase())}`
+  $('why').textContent = r.verdict === 'SHIP CANDIDATE' ? 'Flagsmith is confident the candidate CLAUDE.md passes more tests, and the token cost is within the limit. The agent has stopped and is waiting for a person.' : r.verdict === 'NOT ENOUGH RUNS' ? 'Not enough runs yet for Flagsmith to call it. Nothing will ship.' : 'The rule is not met. Nothing will ship.'
+  $('ship').disabled = !(r.verdict === 'SHIP CANDIDATE' && $('confirm').value.trim().toLowerCase() === 'ship') || !!state?.shipped
+}
+
+function renderShipped(s) {
+  if (!s) return
+  $('stamp').classList.add('on')
+  $('steps').innerHTML = s.steps.map((x) => `<li>${esc(x).replace(/(https:\/\/\S+)/, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</li>`).join('')
+  $('ship').disabled = true; $('confirm').disabled = true; $('hint').textContent = `Approved by a person at ${new Date(s.at).toLocaleTimeString()}.`
+}
+
+async function load() {
+  const s = await (await fetch('/api/state')).json(); state = s
+  if (!$('control').innerHTML) renderDocs(s)
+  renderRuns(s.runs); renderReadout(s.readout); renderShipped(s.shipped)
+  $('dash').href = s.dashboard
+}
+$('confirm').addEventListener('input', () => state && renderReadout(state.readout))
+$('refresh').addEventListener('click', async () => { $('refresh').textContent = 'Recomputing...'; await fetch('/api/refresh', { method: 'POST' }); $('refresh').textContent = 'Ask Flagsmith to recompute'; load() })
+$('ship').addEventListener('click', async () => {
+  $('ship').disabled = true; $('ship').textContent = 'Shipping...'
+  const res = await fetch('/api/ship', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: $('confirm').value }) })
+  const out = await res.json(); $('ship').textContent = 'Approve'
+  if (!res.ok) { $('hint').textContent = out.error; return }
+  state.shipped = out; renderShipped(out); load()
+})
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString() }, 1000)
+load(); setInterval(load, 3000)
+</script>
+</body>
+</html>

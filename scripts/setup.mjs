@@ -43,7 +43,7 @@ const expPath = `/api/v1/environments/${env.api_key}/experiments/`
 let exp = (await all(expPath)).find((e) => e.feature === feature.id && !['completed', 'ended'].includes(String(e.status).toLowerCase()))
 exp ??= await api('POST', expPath, {
   feature: feature.id,
-  name: 'CLAUDE.md: current vs with team conventions',
+  name: 'CLAUDE.md: current vs with team conventions (3 turns)',
   hypothesis: 'Putting the team conventions in CLAUDE.md lets the coding agent pass more tests on the first try, in fewer turns, without a large rise in tokens.',
   metrics: Object.entries(METRICS).map(([event, [, , , expected]]) => ({ metric: String(ids[event]), expected_direction: expected })),
   experiment_rollout: {

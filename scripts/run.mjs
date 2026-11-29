@@ -2,7 +2,7 @@
 // Flagsmith decides which CLAUDE.md each run gets; real tests grade the code;
 // the results go back to Flagsmith as events.
 //   node scripts/run.mjs 40
-import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, rmSync, appendFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { createFlagsmithInstance } from '@flagsmith/flagsmith/isomorphic'
@@ -10,7 +10,8 @@ import { TASKS } from '../bench/tasks.mjs'
 import { ENV, BASE, FLAG, CONTROL } from './lib.mjs'
 
 const RUNS = Number(process.argv[2] ?? 40)
-const MAX_TURNS = 2
+// Like a real agent iterating on CI: up to three tries, each seeing the failing tests.
+const MAX_TURNS = Number(ENV.MAX_TURNS || 3)
 const MODEL = ENV.GROQ_MODEL || 'qwen/qwen3.8-27b'
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 if (!ENV.FLAGSMITH_ENVIRONMENT_KEY || !ENV.GROQ_API_KEY) throw new Error('run scripts/setup.mjs first, and set GROQ_API_KEY in .env')
@@ -84,6 +85,8 @@ for (let i = 0; i < RUNS; i++) {
   rmSync(dir, { recursive: true, force: true })
   const t = (tally[arm] ??= { runs: 0, passed: 0, firstTry: 0, turns: 0, tokens: 0 })
   t.runs++; t.passed += r.pass ? 1 : 0; t.firstTry += r.pass && r.turns === 1 ? 1 : 0; t.turns += r.turns; t.tokens += r.tokens
+  // A line per run for the console's live feed (no code, no secrets).
+  appendFileSync('.work/runs.jsonl', JSON.stringify({ experiment: Number(ENV.FLAGSMITH_EXPERIMENT_ID), identity, arm, task: task.id, pass: r.pass, turns: r.turns, tokens: r.tokens, at: new Date().toISOString() }) + '\n')
   console.log(`${String(i + 1).padStart(3)}/${RUNS}  ${arm.padEnd(9)}  ${task.id.padEnd(9)}  ${r.pass ? 'PASS' : 'FAIL'}  turns ${r.turns}  tokens ${r.tokens}`)
 }
 // Give the last event batch time to leave before the process exits.
