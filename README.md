@@ -73,9 +73,10 @@ git clone https://github.com/Flagsmith/flagsmith && cd flagsmith && docker compo
 
 # 2. AgentLab
 npm install
-cp .env.example .env          # add GROQ_API_KEY, FLAGSMITH_EMAIL, FLAGSMITH_PASSWORD
+cp .env.example .env          # add GROQ_API_KEY, FLAGSMITH_EMAIL, FLAGSMITH_PASSWORD (and pick AGENTLAB_PROJECT)
 npm run setup                 # flag, metrics and experiment, via the Admin API
-npm run run -- 120            # real agent runs, assigned by Flagsmith (it needs 50 per arm)
+npm run run -- 120            # real agent runs, assigned by Flagsmith (it needs 50 per arm);
+                              # about a minute each on Groq's free tier
 npm run console               # the console: watch the runs, read the verdict, approve
 npm run verdict               # or the same in the terminal: it waits for you to type "ship"
 npm test                      # the benchmark is valid, and the rule never ships early
