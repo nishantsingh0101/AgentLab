@@ -27,6 +27,7 @@
 11. [Project structure](#11-project-structure)
 12. [How this meets the Track 02 criteria](#12-how-this-meets-the-track-02-criteria)
 13. [Limits and next steps](#13-limits-and-next-steps)
+14. [Built with, and how we used AI tools](#14-built-with-and-how-we-used-ai-tools)
 
 ## 1. The problem
 
@@ -275,5 +276,11 @@ docs/               screenshots
 - **Small benchmark:** six tickets and one model. The loop is the point; it works for any instructions, tickets and model.
 - **A minimal agent:** one file, up to three turns. A headless coding agent (Claude Code, Codex) only changes how `scripts/run.mjs` calls the model.
 - **Next:** more metrics (review comments, lint errors), testing skills and `AGENTS.md` the same way, and a GitHub Action that runs an AgentLab experiment on every pull request that touches `CLAUDE.md`.
+
+## 14. Built with, and how we used AI tools
+
+Node.js (no framework, one dependency: the Flagsmith JavaScript SDK), self-hosted Flagsmith in Docker with its Admin API and Experimentation, the GitHub CLI for the pull request, and `node --test` for the 19 tests. The console is one HTML file with no build step.
+
+AI tools: the coding agent under test is Qwen 3.8 27B on Groq, called from `scripts/run.mjs`. Claude Code helped write and review the code, tests and this README. Every verdict in this README is Flagsmith's own analysis.
 
 MIT licence.
