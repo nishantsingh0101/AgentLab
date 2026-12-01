@@ -5,12 +5,12 @@
 //
 // The one call outside the CLI is the first admin login, which creates the
 // organisation API key that every later CLI call uses.
-import { STUDIES, CONTROL, VARIANT, METRICS, ENV, BASE, adminToken, flagsmith, api, all, writeEnv, readEnv, saveExperimentId } from './lib.mjs'
+import { STUDIES, REGISTERED, CONTROL, VARIANT, METRICS, ENV, BASE, adminToken, flagsmith, api, all, writeEnv, readEnv, saveExperimentId } from './lib.mjs'
 
 const ORG = process.env.AGENTLAB_ORG || ENV.AGENTLAB_ORG || 'AgentLab Study'
 const PROJECT = process.env.AGENTLAB_PROJECT || ENV.AGENTLAB_PROJECT || 'AgentLab'
 const only = process.argv.includes('--study') ? process.argv[process.argv.indexOf('--study') + 1] : null
-const studies = Object.entries(STUDIES).filter(([id]) => !only || id === only)
+const studies = Object.entries(STUDIES).filter(([id]) => (only ? id === only : REGISTERED.includes(id)))
 if (studies.length === 0) throw new Error(`Unknown study "${only}"`)
 const step = (m) => console.log(`- ${m}`)
 const json = (args) => JSON.parse(flagsmith([...args, '--json']))

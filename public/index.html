@@ -74,7 +74,13 @@
   .ch { text-align: right; }
   .ch b { font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; line-height: 1; }
   .ch span { display: block; font-size: 12px; color: var(--mute); }
-  .rule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1.5px solid var(--line); }
+  .rule { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-top: 1.5px solid var(--line); }
+  .studies { display: flex; gap: 0; margin-top: 22px; border: 1.5px solid var(--ink); border-radius: 3px; width: fit-content; max-width: 100%; overflow-x: auto; }
+  .studies button { font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .04em; padding: 9px 16px; background: transparent; border: 0; border-right: 1.5px solid var(--ink); cursor: pointer; color: var(--ink); white-space: nowrap; text-align: left; }
+  .studies button:last-child { border-right: 0; }
+  .studies button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .studies button small { display: block; font-weight: 400; opacity: .7; }
+  .replay { margin-top: 14px; padding: 10px 14px; border: 1.5px dashed var(--blue); color: var(--blue); font-size: 13px; border-radius: 3px; background: rgba(42,70,163,.05); }
   .rule div { padding: 14px 20px; border-right: 1px dashed var(--line); font-size: 13px; }
   .rule div:last-child { border-right: 0; }
   .rule b { display: block; font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
@@ -130,9 +136,11 @@
       </div>
     </div>
   </header>
+  <nav class="studies" id="studies" aria-label="Studies"></nav>
+  <p class="replay" id="replay" hidden>A recorded replay of the real run: every number below came from our self-hosted Flagsmith. In your own setup this page is live, and the approval box below is where a person types <b>ship</b>.</p>
 
   <section>
-    <div class="h"><span class="n">1</span><h2>The change under test</h2><p>Flag <span class="mono">agent_instructions</span>: two versions of CLAUDE.md, split 50/50 by a Flagsmith experiment.</p></div>
+    <div class="h"><span class="n">1</span><h2>The change under test</h2><p id="flagline">Two versions of CLAUDE.md, split 50/50 by a Flagsmith experiment.</p></div>
     <div class="two">
       <div class="card doc"><div class="tab"><span><span class="arm a">A</span>control</span><span>the CLAUDE.md you have today</span></div><pre id="control"></pre></div>
       <div class="card doc"><div class="tab"><span><span class="arm b">B</span>candidate</span><span>the change someone proposed</span></div><pre id="candidate"></pre></div>
@@ -140,7 +148,7 @@
   </section>
 
   <section>
-    <div class="h"><span class="n">2</span><h2>Agent runs</h2><p>Each run is a Flagsmith identity. Real tests grade the code. Counted here from the harness log, one line per graded run.</p></div>
+    <div class="h"><span class="n">2</span><h2>Agent runs</h2><p>Each run is a Flagsmith identity. A tool-using agent works one ticket on its own copy of the repo, up to 8 turns. Tests grade the result. Counted here from the harness log.</p></div>
     <div class="tally" id="tally"></div>
     <div class="card feed"><table><thead><tr><th>Run (identity)</th><th>CLAUDE.md</th><th>Ticket</th><th>Tests</th><th>Turns</th><th>Tokens</th></tr></thead><tbody id="feed"></tbody></table></div>
   </section>
@@ -148,7 +156,7 @@
   <section>
     <div class="h"><span class="n">3</span><h2>Flagsmith's verdict</h2><p id="computed">Bayesian result from Flagsmith Experimentation, read through the Admin API.</p></div>
     <div class="card"><div class="metrics" id="metrics"></div><div class="rule" id="rule"></div></div>
-    <p class="hint" style="margin-top:10px">These numbers are Flagsmith's own, computed from the SDK events of every identity in the experiment, so they can differ a little from the harness tallies above. The decision uses Flagsmith's.</p>
+    <p class="hint" style="margin-top:10px">These numbers are Flagsmith's own, computed from the SDK events of every identity in the experiment. The decision uses Flagsmith's, and only if its count of runs per arm matches the harness log exactly.</p>
   </section>
 
   <section>
@@ -161,7 +169,7 @@
       </div>
       <div id="approve">
         <ul class="will">If you approve, the agent will:
-          <li>complete the Flagsmith experiment, rolling out <b>candidate</b> through the flag</li>
+          <li>complete the Flagsmith experiment, rolling out <b id="candname">the candidate</b> through the flag</li>
           <li>open a pull request that replaces CLAUDE.md, with this readout as the description</li>
         </ul>
         <div class="field"><input id="confirm" placeholder='type "ship"' autocomplete="off" spellcheck="false"><button id="ship" disabled>Approve</button></div>
@@ -171,14 +179,33 @@
     </div>
   </section>
 
-  <footer><span>AgentLab · Flagsmith Experimentation, self-hosted · Toggle Wars, Track 02</span><span class="mono" id="clock"></span></footer>
+  <footer><span>AgentLab · Flagsmith Experimentation, self-hosted, driven by the Flagsmith CLI · Toggle Wars, Track 02</span><span class="mono" id="clock"></span></footer>
 </div>
 <script>
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const chance = (p) => p == null ? 'n/a' : p >= 0.995 ? '>99%' : p <= 0.005 ? '<1%' : Math.round(p * 100) + '%'
 const fmt = { tests_passed: (x) => Math.round(x * 100) + '%', agent_turns: (x) => x.toFixed(2), tokens_used: (x) => Math.round(x).toLocaleString() }
+const MAX_TURNS = 8
+// The replay site (docs/replay) sets window.AGENTLAB_REPLAY and serves recorded state files instead of the API.
+const REPLAY = !!window.AGENTLAB_REPLAY
 let seen = 0, state = null
+let study = new URLSearchParams(location.search).get('study') || ''
+
+const WHY = {
+  'SHIP CANDIDATE': 'Flagsmith is confident the candidate CLAUDE.md passes more tickets, the data matches, and the token cost is within the limit. The agent has stopped and is waiting for a person.',
+  'KEEP CURRENT': 'Flagsmith is confident the candidate is worse. The agent keeps the current CLAUDE.md and ships nothing.',
+  'INCONCLUSIVE': 'The rule is not met: the candidate did not clearly pass more tickets, or it costs too many tokens. The agent ships nothing, which is the point of the gate.',
+  'NOT ENOUGH RUNS': 'Not enough runs yet (at least 50 per arm). Nothing will ship.',
+  'WAITING FOR FLAGSMITH': 'Flagsmith computes a chance to win once each arm has about 50 runs. Until then, nothing will ship.',
+  'DATA MISMATCH': "Flagsmith's count of runs does not match the harness log. The agent refuses to decide on numbers it cannot reconcile.",
+  'NO DATA': 'Flagsmith has no results for this experiment yet.',
+}
+
+function renderStudies(s) {
+  $('studies').innerHTML = s.studies.map((id) => `<button aria-pressed="${id === s.study.id}" data-id="${esc(id)}">${esc(id)}<small>${esc(id === s.study.id ? s.study.model : '')}</small></button>`).join('')
+  $('studies').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => switchStudy(b.dataset.id)))
+}
 
 function renderDocs(s) {
   const control = s.instructions.control.split('\n')
@@ -186,76 +213,96 @@ function renderDocs(s) {
   const rows = (lines, isNew) => lines.map((l) => `<span class="ln${isNew(l) ? ' add' : ''}">${esc(l)}</span>`).join('')
   $('control').innerHTML = rows(control, () => false)
   $('candidate').innerHTML = rows(s.instructions.candidate.split('\n'), (l) => l.trim() !== '' && !control.includes(l))
+  $('flagline').innerHTML = `Flag <span class="mono">${esc(s.study.flag)}</span>: two versions of CLAUDE.md, split 50/50 by a Flagsmith experiment. Agent model: <span class="mono">${esc(s.study.model)}</span>.`
+  $('candname').textContent = `${s.study.candidate}.md`
 }
 
 function renderRuns(runs) {
-  const t = { control: { n: 0, pass: 0, first: 0, turns: 0, tokens: 0 }, candidate: { n: 0, pass: 0, first: 0, turns: 0, tokens: 0 } }
-  for (const r of runs) { const x = t[r.arm]; if (!x) continue; x.n++; x.pass += r.pass ? 1 : 0; x.first += r.pass && r.turns === 1 ? 1 : 0; x.turns += r.turns; x.tokens += r.tokens }
+  const t = { control: { n: 0, pass: 0, turns: 0, tokens: 0 }, candidate: { n: 0, pass: 0, turns: 0, tokens: 0 } }
+  for (const r of runs) { const x = t[r.arm]; if (!x) continue; x.n++; x.pass += r.pass ? 1 : 0; x.turns += r.turns; x.tokens += r.tokens }
   $('tally').innerHTML = ['control', 'candidate'].map((k) => { const x = t[k]; const n = x.n || 1; return `
     <div class="card tal"><div class="top"><span><span class="arm ${k === 'control' ? 'a' : 'b'}">${k === 'control' ? 'A' : 'B'}</span>${k}</span><span class="mono" style="color:var(--mute)">${x.n} runs</span></div>
-    <div class="nums"><div class="num"><b>${x.n ? Math.round(x.pass / n * 100) : 0}%</b><span>tests passed</span></div>
-    <div class="num"><b>${x.n ? Math.round(x.first / n * 100) : 0}%</b><span>first try</span></div>
-    <div class="num"><b>${x.n ? Math.round(x.tokens / n) : 0}</b><span>tokens per run</span></div></div></div>` }).join('')
-  const rows = runs.slice().reverse().map((r, i) => `<tr class="${i < runs.length - seen ? 'new' : ''}"><td>${esc(r.identity)}</td><td><span class="arm ${r.arm === 'control' ? 'a' : 'b'}">${r.arm === 'control' ? 'A' : 'B'}</span>${esc(r.arm)}</td><td>${esc(r.task)}</td><td class="${r.pass ? 'ok' : 'no'}">${r.pass ? 'PASS' : 'FAIL'}</td><td class="dots">${[1, 2, 3].map((k) => `<i class="${k <= r.turns ? 'f' : ''}"></i>`).join('')}</td><td>${r.tokens.toLocaleString()}</td></tr>`)
-  $('feed').innerHTML = rows.join('') || '<tr><td colspan="6" style="color:var(--mute)">No runs yet. Start them with npm run run -- 40</td></tr>'
+    <div class="nums"><div class="num"><b>${x.n ? Math.round(x.pass / n * 100) : 0}%</b><span>tickets passed</span></div>
+    <div class="num"><b>${x.n ? (x.turns / n).toFixed(1) : 0}</b><span>turns per run</span></div>
+    <div class="num"><b>${x.n ? Math.round(x.tokens / n).toLocaleString() : 0}</b><span>tokens per run</span></div></div></div>` }).join('')
+  const rows = runs.slice().reverse().map((r, i) => `<tr class="${i < runs.length - seen ? 'new' : ''}"><td>${esc(r.identity)}</td><td><span class="arm ${r.arm === 'control' ? 'a' : 'b'}">${r.arm === 'control' ? 'A' : 'B'}</span>${esc(r.arm)}</td><td>${esc(r.task)}</td><td class="${r.pass ? 'ok' : 'no'}">${r.pass ? 'PASS' : 'FAIL'}</td><td class="dots" title="${r.turns} of ${MAX_TURNS} turns">${Array.from({ length: MAX_TURNS }, (_, k) => `<i class="${k < r.turns ? 'f' : ''}"></i>`).join('')}</td><td>${r.tokens.toLocaleString()}</td></tr>`)
+  $('feed').innerHTML = rows.join('') || '<tr><td colspan="6" style="color:var(--mute)">No runs yet. Start them with npm run run:all -- 120</td></tr>'
   seen = runs.length
 }
 
 function renderReadout(r) {
-  if (!r || r.error) { $('metrics').innerHTML = `<p style="padding:16px 0;color:var(--mute)">${esc(r?.error || 'No result yet')}</p>`; return }
+  if (!r || r.error) { $('metrics').innerHTML = `<p style="padding:16px 0;color:var(--mute)">${esc(r?.error || 'No result yet')}</p>`; $('rule').innerHTML = ''; return }
   $('expname').innerHTML = `Experiment <b>#${r.experiment.id}</b> · ${esc(r.experiment.name)}`
   const st = String(r.experiment.status).toLowerCase(); $('status').textContent = st; $('status').className = 'pill ' + st
-  $('computed').textContent = r.computedAt ? `Computed by Flagsmith at ${new Date(r.computedAt).toLocaleTimeString()}. Bayesian result, read through the Admin API.` : 'Flagsmith has not computed a result yet.'
+  $('computed').textContent = r.computedAt ? `Computed by Flagsmith at ${new Date(r.computedAt).toLocaleString()}. Bayesian result, read with the Flagsmith CLI.` : 'Flagsmith has not computed a result yet.'
   $('metrics').innerHTML = r.metrics.map((m) => `
     <div class="m"><div class="lab"><b>${esc(m.label)}</b><span>${m.direction === 'up' ? 'higher is better' : 'lower is better'} · <span class="mono">${m.event}</span></span></div>
     <div><div class="vs"><span class="arm a">A</span><b>${m.control == null ? '-' : fmt[m.event](m.control)}</b> &nbsp; vs &nbsp; <span class="arm b">B</span><b>${m.candidate == null ? '-' : fmt[m.event](m.candidate)}</b>${m.lift == null ? '' : ` &nbsp;·&nbsp; ${m.lift >= 0 ? '+' : ''}${(m.lift * 100).toFixed(1)}%`}</div>
     <div class="bar"><i style="width:${m.chance == null ? 0 : m.chance * 100}%"></i><span class="half"></span><em title="95%"></em></div></div>
     <div class="ch"><b>${chance(m.chance)}</b><span>chance B is better</span></div></div>`).join('')
-  const p = r.metrics[0], tok = r.metrics[2]
+  const p = r.metrics[0], tok = r.metrics[2], h = r.harness ?? { control: 0, candidate: 0 }
   const checks = [
     ['Runs per arm', `at least ${r.rule.minPerArm}`, Math.min(p.n.control, p.n.candidate) >= r.rule.minPerArm, `${p.n.control} vs ${p.n.candidate}`],
-    ['Tests passed', `${r.rule.chanceToShip * 100}% chance B is better`, (p.chance ?? 0) >= r.rule.chanceToShip, chance(p.chance)],
+    ['Data matches', 'Flagsmith = harness log', h.control === p.n.control && h.candidate === p.n.candidate, `${h.control} vs ${h.candidate}`],
+    ['Tickets passed', `${r.rule.chanceToShip * 100}% chance B is better`, (p.chance ?? 0) >= r.rule.chanceToShip, chance(p.chance)],
     ['Token cost', `rises no more than ${r.rule.maxTokenRise * 100}%`, tok.lift != null && tok.lift <= r.rule.maxTokenRise, tok.lift == null ? 'n/a' : `${tok.lift >= 0 ? '+' : ''}${(tok.lift * 100).toFixed(1)}%`],
   ]
   $('rule').innerHTML = checks.map(([a, b, ok, v]) => `<div><b class="${ok ? 'met' : 'unmet'}">${ok ? 'Met' : 'Not met'} · ${a}</b>${b} <span class="mono" style="float:right">${v}</span></div>`).join('')
-  $('verdict').innerHTML = `<small>Verdict under the rule, written before the runs</small>${esc(r.verdict.charAt(0) + r.verdict.slice(1).toLowerCase())}`
+  $('verdict').innerHTML = `<small>Verdict under the pre-registered rule</small>${esc(r.verdict.charAt(0) + r.verdict.slice(1).toLowerCase())}`
   const done = !!state?.shipped || st === 'completed'
   if (done) {
-    $('why').textContent = 'Shipped. Flagsmith rolled the candidate out through agent_instructions, and the new CLAUDE.md waits in a pull request for review.'
+    $('why').textContent = `Shipped. Flagsmith rolled ${r.study.candidate}.md out through ${r.study.flag}, and the new CLAUDE.md waits in a pull request for review.`
     $('ship').disabled = true
     return
   }
-  $('why').textContent = r.verdict === 'SHIP CANDIDATE' ? 'Flagsmith is confident the candidate CLAUDE.md passes more tests, and the token cost is within the limit. The agent has stopped and is waiting for a person.' : r.verdict === 'NOT ENOUGH RUNS' ? 'Not enough runs yet for Flagsmith to call it. Nothing will ship.' : r.verdict === 'WAITING FOR FLAGSMITH' ? 'Flagsmith computes a chance to win once each arm has enough runs (about 50). Until then, nothing will ship.' : 'The rule is not met. Nothing will ship.'
-  $('ship').disabled = !(r.verdict === 'SHIP CANDIDATE' && $('confirm').value.trim().toLowerCase() === 'ship') || !!state?.shipped
+  $('why').textContent = WHY[r.verdict] ?? 'The rule is not met. Nothing will ship.'
+  $('ship').disabled = REPLAY || !(r.verdict === 'SHIP CANDIDATE' && $('confirm').value.trim().toLowerCase() === 'ship') || !!state?.shipped
+  if (REPLAY) { $('confirm').disabled = true; $('hint').textContent = 'Replay: approval is disabled here. Run AgentLab yourself to use the gate.' }
 }
 
 function renderShipped(s, completed) {
-  if (!s && !completed) return
-  $('stamp').classList.add('on')
+  $('stamp').classList.toggle('on', !!(s || completed))
+  if (!s && !completed) { $('ship').textContent = 'Approve'; if (!REPLAY) { $('confirm').disabled = false } $('steps').innerHTML = ''; return }
   $('ship').disabled = true; $('ship').textContent = 'Approved'
   $('confirm').disabled = true; $('confirm').value = 'ship'
   if (!s) { $('hint').textContent = 'This experiment is completed in Flagsmith.'; return }
   $('steps').innerHTML = s.steps.map((x) => `<li>${esc(x).replace(/(https:\/\/\S+)/, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</li>`).join('')
-  $('hint').textContent = `Approved at ${new Date(s.at).toLocaleString()}.`
+  $('hint').textContent = `Approved by a person at ${new Date(s.at).toLocaleString()}.`
+}
+
+async function getState() {
+  if (REPLAY) return (await fetch(`data/${encodeURIComponent(study || window.AGENTLAB_REPLAY.first)}.json`)).json()
+  return (await fetch(`/api/state${study ? `?study=${encodeURIComponent(study)}` : ''}`)).json()
 }
 
 async function load() {
-  const s = await (await fetch('/api/state')).json(); state = s
-  if (!$('control').innerHTML) renderDocs(s)
+  const s = await getState()
+  if (s.error) { $('metrics').innerHTML = `<p style="padding:16px 0;color:var(--mute)">${esc(s.error)}</p>`; return }
+  const switched = state?.study?.id !== s.study.id
+  state = s; study = s.study.id
+  if (switched) { seen = s.runs.length; renderStudies(s); renderDocs(s) }
   renderRuns(s.runs); renderReadout(s.readout); renderShipped(s.shipped, String(s.readout?.experiment?.status).toLowerCase() === 'completed')
-  $('dash').href = s.dashboard
+  if (REPLAY) { $('dash').hidden = true; $('refresh').hidden = true } else { $('dash').href = s.dashboard }
 }
+
+function switchStudy(id) {
+  study = id
+  history.replaceState(null, '', `?study=${encodeURIComponent(id)}`)
+  state = null; $('confirm').value = ''; load()
+}
+
+$('replay').hidden = !REPLAY
 $('confirm').addEventListener('input', () => state && renderReadout(state.readout))
-$('refresh').addEventListener('click', async () => { $('refresh').textContent = 'Recomputing...'; await fetch('/api/refresh', { method: 'POST' }); $('refresh').textContent = 'Ask Flagsmith to recompute'; load() })
+$('refresh').addEventListener('click', async () => { $('refresh').textContent = 'Recomputing...'; await fetch(`/api/refresh?study=${encodeURIComponent(study)}`, { method: 'POST' }); $('refresh').textContent = 'Ask Flagsmith to recompute'; load() })
 $('ship').addEventListener('click', async () => {
   $('ship').disabled = true; $('ship').textContent = 'Shipping...'
-  const res = await fetch('/api/ship', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: $('confirm').value }) })
+  const res = await fetch(`/api/ship?study=${encodeURIComponent(study)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: $('confirm').value }) })
   const out = await res.json(); $('ship').textContent = 'Approve'
   if (!res.ok) { $('hint').textContent = out.error; return }
   state.shipped = out; renderShipped(out, true); load()
 })
 setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString() }, 1000)
-load(); setInterval(load, 3000)
+load(); if (!REPLAY) setInterval(load, 3000)
 </script>
 </body>
 </html>

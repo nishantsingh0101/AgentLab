@@ -40,7 +40,17 @@ export const STUDIES = {
     name: 'CLAUDE.md + a 30-rule engineering rulebook (GPT-OSS 20B)',
     hypothesis: 'A thorough 30-rule engineering rulebook in CLAUDE.md makes the coding agent pass more tickets within 8 turns, without a large rise in tokens.',
   },
+  // Not part of the pre-registered studies: the one the GitHub Action runs on a pull
+  // request, with the base branch's CLAUDE.md as control and the PR's as candidate.
+  pr: {
+    flag: 'claude_md_pull_request', candidate: 'candidate', model: process.env.AGENTLAB_MODEL || 'qwen/qwen3.8-27b',
+    name: "This pull request's CLAUDE.md vs the base branch",
+    hypothesis: "The pull request's CLAUDE.md makes the coding agent pass more tickets within 8 turns, without a large rise in tokens.",
+  },
 }
+
+/** The studies `npm run setup` and `npm run run:all` cover by default: the pre-registered ones. */
+export const REGISTERED = ['conventions', 'replication', 'rulebook']
 
 export function readEnv(path = '.env') {
   if (!existsSync(path)) return {}
