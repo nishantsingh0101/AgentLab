@@ -1,0 +1,7 @@
+{
+  "name": "ledger",
+  "private": true,
+  "type": "module",
+  "description": "A small invoicing library. The coding agent works on a fresh copy of it for every run.",
+  "scripts": { "test": "node --test" }
+}
