@@ -2,7 +2,7 @@
 
 ### A/B test your coding agent's instructions with Flagsmith. The agent reads the result and stops. A person decides what ships.
 
-**Demo video (1:57): https://youtu.be/s9VIOrCoJlE** · Toggle Wars (WeMakeDevs × Flagsmith) · **Track 02: AI Agents and Feature Flags** · also fits Track 03 (built on self-hosted Flagsmith)
+**Demo video: https://youtu.be/aj8uaQHVewY** · Toggle Wars (WeMakeDevs × Flagsmith) · **Track 02: AI Agents and Feature Flags** · also fits Track 03 (built on self-hosted Flagsmith)
 
 ![The AgentLab console after shipping: the change under test, the agent runs, Flagsmith's verdict, and the human gate](docs/console.jpg)
 
